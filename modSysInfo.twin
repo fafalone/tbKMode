@@ -3481,6 +3481,10 @@ Module modSysInfo
         SEC_IMAGE_NO_EXECUTE = (SEC_IMAGE Or SEC_NOCACHE)
     End Enum
     
+    Public Enum LockVMMapTypes
+        MAP_PROCESS = 1
+        MAP_SYSTEM = 2
+    End Enum
     
     Public Declare PtrSafe Function ZwQuerySystemInformation Lib "ntoskrnl.exe" (ByVal SystemInformationClass As SYSTEM_INFORMATION_CLASS, SystemInformation As Any, ByVal SystemInformationLength As Long, ReturnLength As Long) As Long
     Public Declare PtrSafe Function ZwQueryObject Lib "ntoskrnl.exe" (ByVal Handle As LongPtr, ByVal ObjectInformationClass As OBJECT_INFORMATION_CLASS, ObjectInformation As Any, ByVal ObjectInformationLength As Long, ReturnLength As Long) As Long

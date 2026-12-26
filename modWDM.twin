@@ -686,6 +686,17 @@ Public Type LIST_ENTRY
     Blink               As LongPtr
 End Type
 
+Public Type SINGLE_LIST_ENTRY
+Next                As LongPtr ' struct _SINGLE_LIST_ENTRY
+End Type
+'Alias SLIST_ENTRY As SINGLE_LIST_ENTRY
+Public Type SLIST_ENTRY
+Next                As LongPtr ' struct _SINGLE_LIST_ENTRY
+#If Win64 Then
+align               As LongLong
+#End If
+End Type
+
 Public Type KDEVICE_QUEUE
     Type                As Integer
     Size                As Integer
@@ -695,6 +706,14 @@ Public Type KDEVICE_QUEUE
 End Type
 
 Public Type KDPC
+' ' 'union {
+' ' '    ULONG TargetInfoAsUlong;
+' ' '    struct {
+' ' '        UCHAR Type;
+' ' '        UCHAR Importance;
+' ' '        volatile USHORT Number;
+' ' '    } DUMMYSTRUCTNAME;
+' ' '} DUMMYUNIONNAME;
     Type                As Byte
     Importance          As Byte
     Number              As Integer
@@ -873,7 +892,14 @@ Public Const SL_ERROR_RETURNED  = &H02
 Public Const SL_INVOKE_ON_CANCEL  = &H20
 Public Const SL_INVOKE_ON_SUCCESS  = &H40
 Public Const SL_INVOKE_ON_ERROR  = &H80
-
+Public Enum IoslCreateFlags
+    SL_FORCE_ACCESS_CHECK = &H01
+    SL_OPEN_PAGING_FILE  = &H02
+    SL_OPEN_TARGET_DIRECTORY  = &H04
+    SL_STOP_ON_SYMLINK  = &H08
+    SL_IGNORE_READONLY_ATTRIBUTE  = &H40
+    SL_CASE_SENSITIVE  = &H80
+End Enum
 Public Enum IoStackLocFlags
     SL_KEY_SPECIFIED = &H01
     SL_OVERRIDE_VERIFY_VOLUME = &H02
@@ -884,6 +910,7 @@ Public Enum IoStackLocFlags
     SL_PERSISTENT_MEMORY_FIXED_MAPPING = &H20  ' valid only with persistent memory device and IRP_MJ_WRITE
     SL_BYPASS_IO = &H40
 End Enum
+[Description("IMPORTANT: This is only for the DeviceIoControl union option for Parameters. Use IO_STACK_LOCATION_U and subtypes for all others.")]
 Public Type IO_STACK_LOCATION
     MajorFunction       As Byte       '0x0
     MinorFunction       As Byte       '0x1
@@ -899,6 +926,556 @@ Public Type IO_STACK_LOCATION
     CompletionRoutine   As LongPtr    '0x38
     Context             As LongPtr    '0x40
 End Type 'Expected size (x64) = 0x48
+
+[Description("Prepared types for the union options exist: Copy Parameters to a type defined as IOSL_(option), e.g. IOSL_Create")]
+Public Type IO_STACK_LOCATION_U
+    MajorFunction       As Byte       '0x0
+    MinorFunction       As Byte       '0x1
+    /* [ TypeHint(IoStackLocFlags) ] */ Flags               As Byte       '0x2
+    Control             As Byte       '0x3
+        Parameters(3)            As LongPtr
+    DeviceObject        As LongPtr    '0x28
+    FileObject          As LongPtr    '0x30
+    CompletionRoutine   As LongPtr    '0x38
+    Context             As LongPtr    '0x40
+End Type
+Public Type IOSL_Create
+    SecurityContext As LongPtr 'PIO_SECURITY_CONTEXT
+    Options As IoslCreateFlags
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    FileAttributes As Integer
+    ShareAccess as Integer
+    #If Win64 Then
+    __POINTER_ALIGN_2(3) As Byte
+    #End If
+    EaLength As Long
+End Type
+Public Type IOSL_CreatePipe
+    SecurityContext As LongPtr 'PIO_SECURITY_CONTEXT
+    Options As IoslCreateFlags
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    Reserved As Integer
+    ShareAccess As Integer
+    Parameters As LongPtr 'PNAMED_PIPE_CREATE_PARAMETERS
+End Type
+Public Type IOSL_CreateMailslot
+    SecurityContext As LongPtr 'PIO_SECURITY_CONTEXT
+    Options As Long
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    Reserved As Integer
+    ShareAccess As Integer
+    Parameters As LongPtr 'PMAILSLOT_CREATE_PARAMETERS
+End Type
+Public Type IOSL_Read
+    Length As Long
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    Key as Long
+    #If Win64 Then
+    Flags As Long
+    #End If
+    ByteOffset As LARGE_INTEGER
+End Type
+Public Type IOSL_Write
+    Length As Long
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    Key as Long
+    #If Win64 Then
+    Flags As Long
+    #End If
+    ByteOffset As LARGE_INTEGER
+End Type
+Public Type IOSL_QueryDirectory
+    Length As Long
+    FileName As LongPtr 'PUNICODE_STRING
+    FileInformationClass As FILE_INFORMATION_CLASS
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    FileIndex As Long 'POINTER_ALIGNMENT
+End Type
+Public Type IOSL_NotifyDirectory
+    Length As Long
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    CompletionFilter As Long 'POINTER_ALIGNMENT
+End Type
+Public Type IOSL_NotifyDirectoryEx
+    Length As Long
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    CompletionFilter As Long 'POINTER_ALIGNMENT
+    #If Win64 Then
+    __POINTER_ALIGN_2(3) As Byte
+    #End If
+    DirectoryNotifyInformationClass As DIRECTORY_NOTIFY_INFORMATION_CLASS
+End Type
+Public Type IOSL_QueryFile
+    Length As Long
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    FileInformationClass  As FILE_INFORMATION_CLASS
+End Type
+Public Type IOSL_SetFile
+    Length As Long
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    FileInformationClass  As FILE_INFORMATION_CLASS
+    FileObject As LongPtr 'PFILE_OBJECT
+    ' union {
+        ' struct {
+            ' BOOLEAN ReplaceIfExists;
+            ' BOOLEAN AdvanceOnly;
+        ' };
+        ' ULONG ClusterCount;
+        ' HANDLE DeleteHandle;
+    ' };
+    u As LongPtr
+End Type
+Public Type IOSL_QueryEa
+    Length As Long
+    EaList as LongPtr
+    EaListLength as Long
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    EaIndex as Long
+End Type
+Public Type IOSL_SetEa
+    Length As Long
+End Type
+Public Type IOSL_QueryVolume
+    Length As Long
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    FsInformationClass  As FS_INFORMATION_CLASS
+End Type
+Public Type IOSL_SetVolume
+    Length As Long
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    FsInformationClass  As FS_INFORMATION_CLASS
+End Type
+Public Type IOSL_FileSystemControl
+    OutputBufferLength  As Long  '0x8
+    #If Win64 Then
+    POINTER_ALIGN_1 As Long
+    #End If
+    InputBufferLength   As Long   '0x10
+    #If Win64 Then
+    POINTER_ALIGN_2 As Long
+    #End If
+    FsControlCode       As Long   '0x18
+    Type3InputBuffer    As LongPtr '0x20
+End Type
+Public Type IOSL_LockControl
+    Length As Long
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    Key as Long
+    #If Win64 Then
+    Flags As Long
+    #End If
+    ByteOffset As LARGE_INTEGER
+End Type
+Public Type IOSL_QuerySecurity
+    SecurityInformation as SECURITY_INFORMATION
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    Length As Long
+End Type
+Public Type IOSL_SetSecurity
+    SecurityInformation as SECURITY_INFORMATION
+    SecurityDescriptor As LongPtr 'PSECURITY_DESCRIPTOR
+End Type
+Public Type IOSL_MountVolume
+    Vpb As LongPtr 'PVPB
+    DeviceObject As LongPtr 'PDEVICE_OBJECT
+    OutputBufferLength As Long
+End Type
+Public Type IOSL_VerifyVolume
+    Vpb As LongPtr 'PVPB
+    DeviceObject As LongPtr 'PDEVICE_OBJECT 
+End Type
+Public Type IOSL_Scsi
+    Srb As LongPtr ' _SCSI_REQUEST_BLOCK *
+End Type
+Public Type IOSL_QueryQuota
+    Length As Long
+    StartSid As LongPtr 'PSID
+    SidList As LongPtr 'PFILE_GET_QUOTA_INFORMATION
+    SidListLength As Long
+End Type
+Public Type IOSL_SetQuota
+    Length As Long
+End Type
+Public Type IOSL_QueryDeviceRelations
+    Type As DEVICE_RELATION_TYPE
+End Type
+Public Type IOSL_QueryInterface
+    InterfaceType As UUID
+    Size As Integer
+    Version As Integer
+    Interface As LongPtr 'PINTERFACE
+    InterfaceSpecificData As LongPtr
+End Type
+Public Type IOSL_DeviceCapabilities
+    Capabilities As LongPtr 'PDEVICE_CAPABILITIES
+End Type
+
+'UNFINISHED
+
+
+
+Public Type IOSL_WaitWake
+    PowerState As SYSTEM_POWER_STATE
+End Type
+Public Type IOSL_PowerSequence
+    PowerSequence As LongPtr 'PPOWER_SEQUENCE
+End Type
+Public Type IOSL_Power
+    ' union {
+        ' ULONG SystemContext;
+        ' SYSTEM_POWER_STATE_CONTEXT SystemPowerStateContext;
+    ' };
+    SystemContext as Long
+    #If Win64 Then
+    __POINTER_ALIGN_1(3) As Byte
+    #End If
+    Type as POWER_STATE_TYPE
+    #If Win64 Then
+    __POINTER_ALIGN_2(3) As Byte
+    #End If
+    State as POWER_STATE
+    #If Win64 Then
+    __POINTER_ALIGN_3(3) As Byte
+    #End If
+    ShutdownType As POWER_ACTION
+End Type
+
+
+Public Type IOSL_Others
+    Argument1 As LongPtr
+    Argument2 As LongPtr
+    Argument3 As LongPtr
+    Argument4 As LongPtr
+End Type
+
+Public Type DEVICE_CAPABILITIES
+    Size As Integer
+    Version As Integer ' the version documented here is version 1
+    ' ULONG DeviceD1:1;
+    ' ULONG DeviceD2:1;
+    ' ULONG LockSupported:1;
+    ' ULONG EjectSupported:1; // Ejectable in S0
+    ' ULONG Removable:1;
+    ' ULONG DockDevice:1;
+    ' ULONG UniqueID:1;
+    ' ULONG SilentInstall:1;
+    ' ULONG RawDeviceOK:1;
+    ' ULONG SurpriseRemovalOK:1;
+    ' ULONG WakeFromD0:1;
+    ' ULONG WakeFromD1:1;
+    ' ULONG WakeFromD2:1;
+    ' ULONG WakeFromD3:1;
+    ' ULONG HardwareDisabled:1;
+    ' ULONG NonDynamic:1;
+    ' ULONG WarmEjectSupported:1;
+    ' ULONG NoDisplayInUI:1;
+
+
+    ' ULONG Reserved1:1; // See note
+    ' ULONG WakeFromInterrupt:1;
+    ' ULONG SecureDevice:1;
+    ' ULONG ChildOfVgaEnabledBridge:1;
+    ' ULONG DecodeIoOnBoot:1;
+
+
+    ' ULONG Reserved:9; // See note
+    Bitfield as Long
+    Address As Long
+    UINumber As Long
+    DeviceState(0 To (POWER_SYSTEM_MAXIMUM - 1)) As DEVICE_POWER_STATE
+    SystemWake As SYSTEM_POWER_STATE
+    DeviceWake As DEVICE_POWER_STATE
+    D1Latency As Long
+    D2Latency As Long
+    D3Latency As Long
+End Type
+
+
+Public Const POWER_SYSTEM_MAXIMUM = 7
+Public Enum DEVICE_POWER_STATE
+    PowerDeviceUnspecified = 0
+    PowerDeviceD0 = 1
+    PowerDeviceD1 = 2
+    PowerDeviceD2 = 3
+    PowerDeviceD3 = 4
+    PowerDeviceMaximum = 5
+End Enum
+Public Enum POWER_ACTION
+    PowerActionNone = 0
+    PowerActionReserved
+    PowerActionSleep
+    PowerActionHibernate
+    PowerActionShutdown
+    PowerActionShutdownReset
+    PowerActionShutdownOff
+    PowerActionWarmEject
+    PowerActionDisplayOff
+End Enum
+Public Enum SYSTEM_POWER_STATE
+    PowerSystemUnspecified = 0
+    PowerSystemWorking = 1
+    PowerSystemSleeping1 = 2
+    PowerSystemSleeping2 = 3
+    PowerSystemSleeping3 = 4
+    PowerSystemHibernate = 5
+    PowerSystemShutdown = 6
+    PowerSystemMaximum = 7
+End Enum
+Public Type POWER_SEQUENCE
+    SequenceD1 As Long
+    SequenceD2 As Long
+    SequenceD3 As Long
+End Type
+' typedef union _POWER_STATE {
+' SYSTEM_POWER_STATE SystemState;
+' DEVICE_POWER_STATE DeviceState;
+' } POWER_STATE,
+[Description("Union of SYSTEM_POWER_STATE and DEVICE_POWER_STATE")]
+Public Enum POWER_STATE
+    [_]
+    /* [TypeHint(SYSTEM_POWER_STATE, DEVICE_POWER_STATE)] State As Long */
+End Enum
+Public Enum POWER_STATE_TYPE
+    SystemPowerState = 0
+    DevicePowerState
+End Enum
+Public Type SYSTEM_POWER_STATE_CONTEXT
+    ' union {
+        ' struct {
+            ' ULONG   Reserved1               : 8;
+            ' ULONG   TargetSystemState       : 4;
+            ' ULONG   EffectiveSystemState    : 4;
+            ' ULONG   CurrentSystemState      : 4;
+            ' ULONG   IgnoreHibernationPath   : 1;
+            ' ULONG   PseudoTransition        : 1;
+            ' ULONG   KernelSoftReboot        : 1;
+            ' ULONG   DirectedDripsTransition : 1;
+            ' ULONG   Reserved2               : 8;
+        ' } DUMMYSTRUCTNAME;
+
+        ' ULONG ContextAsUlong;
+    ' } DUMMYUNIONNAME;
+    ContextAsUlong As Long
+End Type
+Public Enum BUS_QUERY_ID_TYPE
+    BusQueryDeviceID=0 ' <Enumerator>\<Enumerator-specific device id>
+    BusQueryHardwareIDs=1 ' Hardware ids
+    BusQueryCompatibleIDs=2 ' compatible device ids
+    BusQueryInstanceID=3 ' persistent id for this instance of the device
+    BusQueryDeviceSerialNumber=4 ' serial number for this device
+    BusQueryContainerID=5 ' unique id of the device's physical container
+End Enum
+
+Public Enum PNP_DEVICE_STATE
+    PNP_DEVICE_DISABLED  = &H00000001
+    PNP_DEVICE_DONT_DISPLAY_IN_UI  = &H00000002
+    PNP_DEVICE_FAILED  = &H00000004
+    PNP_DEVICE_REMOVED  = &H00000008
+    PNP_DEVICE_RESOURCE_REQUIREMENTS_CHANGED  = &H00000010
+    PNP_DEVICE_NOT_DISABLEABLE  = &H00000020
+    PNP_DEVICE_DISCONNECTED  = &H00000040
+    PNP_DEVICE_RESOURCE_UPDATED  = &H00000080
+    PNP_DEVICE_ASSIGNED_TO_GUEST  = &H00000100
+End Enum
+
+
+Public Delegate Sub INTERFACE_REFERENCE (ByVal Context As LongPtr)
+Public Delegate Sub INTERFACE_DEREFERENCE (ByVal Context As LongPtr)
+Public Type INTERFACE
+    Size As Integer
+    Version As Integer
+    Context As LongPtr
+    InterfaceReference As INTERFACE_REFERENCE
+    InterfaceDereference As INTERFACE_DEREFERENCE
+    ' interface specific entries go here
+End Type
+
+Public Enum DEVICE_RELATION_TYPE
+    BusRelations
+    EjectionRelations
+    PowerRelations
+    RemovalRelations
+    TargetDeviceRelation
+    SingleBusRelations
+    TransportRelations
+End Enum
+
+Public Enum SrbFunctionCodes
+    SRB_FUNCTION_EXECUTE_SCSI  = &H00
+    SRB_FUNCTION_CLAIM_DEVICE  = &H01
+    SRB_FUNCTION_IO_CONTROL  = &H02
+    SRB_FUNCTION_RECEIVE_EVENT  = &H03
+    SRB_FUNCTION_RELEASE_QUEUE  = &H04
+    SRB_FUNCTION_ATTACH_DEVICE  = &H05
+    SRB_FUNCTION_RELEASE_DEVICE  = &H06
+    SRB_FUNCTION_SHUTDOWN  = &H07
+    SRB_FUNCTION_FLUSH  = &H08
+    SRB_FUNCTION_PROTOCOL_COMMAND  = &H09
+    SRB_FUNCTION_EXECUTE_NVME  = &H0A
+    SRB_FUNCTION_ABORT_COMMAND  = &H10
+    SRB_FUNCTION_RELEASE_RECOVERY  = &H11
+    SRB_FUNCTION_RESET_BUS  = &H12
+    SRB_FUNCTION_RESET_DEVICE  = &H13
+    SRB_FUNCTION_TERMINATE_IO  = &H14
+    SRB_FUNCTION_FLUSH_QUEUE  = &H15
+    SRB_FUNCTION_REMOVE_DEVICE  = &H16
+    SRB_FUNCTION_WMI  = &H17
+    SRB_FUNCTION_LOCK_QUEUE  = &H18
+    SRB_FUNCTION_UNLOCK_QUEUE  = &H19
+    SRB_FUNCTION_QUIESCE_DEVICE  = &H1a
+    SRB_FUNCTION_RESET_LOGICAL_UNIT  = &H20
+    SRB_FUNCTION_SET_LINK_TIMEOUT  = &H21
+    SRB_FUNCTION_LINK_TIMEOUT_OCCURRED  = &H22
+    SRB_FUNCTION_LINK_TIMEOUT_COMPLETE  = &H23
+    SRB_FUNCTION_POWER = &H24
+    SRB_FUNCTION_PNP  = &H25
+    SRB_FUNCTION_DUMP_POINTERS  = &H26
+    SRB_FUNCTION_FREE_DUMP_POINTERS  = &H27
+    SRB_FUNCTION_STORAGE_REQUEST_BLOCK  = &H28
+    SRB_FUNCTION_NVMEOF_OPERATION = &H2c
+End Enum
+Public Enum SrbStatusValues
+    SRB_STATUS_PENDING  = &H00
+    SRB_STATUS_SUCCESS  = &H01
+    SRB_STATUS_ABORTED  = &H02
+    SRB_STATUS_ABORT_FAILED  = &H03
+    SRB_STATUS_ERROR  = &H04
+    SRB_STATUS_BUSY  = &H05
+    SRB_STATUS_INVALID_REQUEST  = &H06
+    SRB_STATUS_INVALID_PATH_ID  = &H07
+    SRB_STATUS_NO_DEVICE  = &H08
+    SRB_STATUS_TIMEOUT  = &H09
+    SRB_STATUS_SELECTION_TIMEOUT  = &H0A
+    SRB_STATUS_COMMAND_TIMEOUT  = &H0B
+    SRB_STATUS_MESSAGE_REJECTED  = &H0D
+    SRB_STATUS_BUS_RESET  = &H0E
+    SRB_STATUS_PARITY_ERROR  = &H0F
+    SRB_STATUS_REQUEST_SENSE_FAILED  = &H10
+    SRB_STATUS_NO_HBA  = &H11
+    SRB_STATUS_DATA_OVERRUN  = &H12
+    SRB_STATUS_UNEXPECTED_BUS_FREE  = &H13
+    SRB_STATUS_PHASE_SEQUENCE_FAILURE  = &H14
+    SRB_STATUS_BAD_SRB_BLOCK_LENGTH  = &H15
+    SRB_STATUS_REQUEST_FLUSHED  = &H16
+    SRB_STATUS_ACCESS_DENIED  = &H17
+    SRB_STATUS_OPERATION_IN_PROGRESS  = &H18
+    SRB_STATUS_INVALID_LUN  = &H20
+    SRB_STATUS_INVALID_TARGET_ID  = &H21
+    SRB_STATUS_BAD_FUNCTION  = &H22
+    SRB_STATUS_ERROR_RECOVERY  = &H23
+    SRB_STATUS_NOT_POWERED  = &H24
+    SRB_STATUS_LINK_DOWN  = &H25
+    SRB_STATUS_INSUFFICIENT_RESOURCES  = &H26
+    SRB_STATUS_THROTTLED_REQUEST  = &H27
+    SRB_STATUS_INVALID_PARAMETER  = &H28
+'  This value is used by the port driver to indicate that a non-scsi-related
+'  error occured.  Miniports must never return this status.
+    SRB_STATUS_INTERNAL_ERROR  = &H30
+'  Srb status values 0x38 through 0x3f are reserved for internal port driver
+'  use.
+'  SRB Status Masks
+    SRB_STATUS_QUEUE_FROZEN  = &H40
+    SRB_STATUS_AUTOSENSE_VALID  = &H80
+End Enum
+Public Enum SrbFlags
+    SRB_FLAGS_QUEUE_ACTION_ENABLE  = &H00000002
+    SRB_FLAGS_DISABLE_DISCONNECT  = &H00000004
+    SRB_FLAGS_DISABLE_SYNCH_TRANSFER  = &H00000008
+    SRB_FLAGS_BYPASS_FROZEN_QUEUE  = &H00000010
+    SRB_FLAGS_DISABLE_AUTOSENSE  = &H00000020
+    SRB_FLAGS_DATA_IN  = &H00000040
+    SRB_FLAGS_DATA_OUT  = &H00000080
+    SRB_FLAGS_NO_DATA_TRANSFER  = &H00000000
+    SRB_FLAGS_UNSPECIFIED_DIRECTION  = (SRB_FLAGS_DATA_IN  Or  SRB_FLAGS_DATA_OUT)
+    SRB_FLAGS_NO_QUEUE_FREEZE  = &H00000100
+    SRB_FLAGS_ADAPTER_CACHE_ENABLE  = &H00000200
+    SRB_FLAGS_FREE_SENSE_BUFFER  = &H00000400
+'  This flag indicates the request is part of the workflow for processing a D3.
+    SRB_FLAGS_D3_PROCESSING  = &H00000800
+'  This flag indicates that LBA range falls into sequential write required zone
+    SRB_FLAGS_SEQUENTIAL_REQUIRED  = &H00001000
+    SRB_FLAGS_IS_ACTIVE  = &H00010000
+    SRB_FLAGS_ALLOCATED_FROM_ZONE  = &H00020000
+    SRB_FLAGS_SGLIST_FROM_POOL  = &H00040000
+    SRB_FLAGS_BYPASS_LOCKED_QUEUE  = &H00080000
+    SRB_FLAGS_NO_KEEP_AWAKE  = &H00100000
+    SRB_FLAGS_PORT_DRIVER_ALLOCSENSE  = &H00200000
+    SRB_FLAGS_PORT_DRIVER_SENSEHASPORT  = &H00400000
+    SRB_FLAGS_DONT_START_NEXT_PACKET  = &H00800000
+    SRB_FLAGS_PORT_DRIVER_RESERVED  = &H0F000000
+    SRB_FLAGS_CLASS_DRIVER_RESERVED  = &HF0000000
+End Enum
+Public Type SCSI_REQUEST_BLOCK
+    Length As Integer ' offset 0
+    /* [TypeHint(SrbFunctionCodes)] */ Function As Byte ' offset 2
+    /* [TypeHint(SrbStatusValues)] */ SrbStatus As Byte ' offset 3
+    ScsiStatus As Byte ' offset 4
+    PathId As Byte ' offset 5
+    TargetId As Byte ' offset 6
+    Lun As Byte ' offset 7
+    QueueTag As Byte ' offset 8
+    QueueAction As Byte ' offset 9
+    CdbLength As Byte ' offset a
+    SenseInfoBufferLength As Byte ' offset b
+    SrbFlags As SrbFlags ' offset c
+    DataTransferLength As Long ' offset 10
+    TimeOutValue As Long ' offset 14 
+    DataBuffer As LongPtr ' offset 18
+    SenseInfoBuffer As LongPtr ' offset 1c
+    NextSrb As LongPtr 'struct _SCSI_REQUEST_BLOCK ' offset 20
+    OriginalRequest As LongPtr ' offset 24
+    SrbExtension as LongPtr ' offset 28
+    ' union {
+        ' ULONG InternalStatus;       // offset 2c
+        ' ULONG QueueSortKey;         // offset 2c
+        ' ULONG LinkTimeoutValue;     // offset 2c
+    ' };
+    StatusKeyOrTimeout As Long
+    #If Win64 Then
+    Reserved As Long
+    #End If
+    Cdb(15) As Byte
+End Type
+
+Public Enum DIRECTORY_NOTIFY_INFORMATION_CLASS
+    DirectoryNotifyInformation= 1
+    DirectoryNotifyExtendedInformation ' 2
+    ' #if (_WIN32_WINNT >= _WIN32_WINNT_WIN10_NI)
+    DirectoryNotifyFullInformation = 3 ' 3
+    ' #endif
+    '  add new classes above
+    DirectoryNotifyMaximumInformation
+End Enum
 
 Public Enum IO_TYPE
     IO_TYPE_ADAPTER = &H00000001
@@ -1146,6 +1723,27 @@ Public Type VPB
     ReferenceCount As Long
     VolumeLabel(0 To ((MAXIMUM_VOLUME_LABEL_LENGTH / LenB(Of Integer)) - 1)) As Integer
 End Type
+
+Public Enum PipeOpenMode
+    PIPE_ACCESS_DUPLEX = &H3
+    PIPE_ACCESS_INBOUND = &H1
+    PIPE_ACCESS_OUTBOUND = &H2
+End Enum
+Public Enum PipeEndFlags
+    PIPE_CLIENT_END = &H00000000
+    PIPE_SERVER_END = &H00000001
+End Enum
+Public Enum PipeModeFlags
+    PIPE_WAIT = &H00000000
+    PIPE_NOWAIT = &H00000001
+    PIPE_READMODE_BYTE = &H00000000
+    PIPE_READMODE_MESSAGE = &H00000002
+    PIPE_TYPE_BYTE = &H00000000
+    PIPE_TYPE_MESSAGE = &H00000004
+    PIPE_ACCEPT_REMOTE_CLIENTS = &H00000000
+    PIPE_REJECT_REMOTE_CLIENTS = &H00000008
+End Enum
+Public Const PIPE_UNLIMITED_INSTANCES    = 255
 
 Public Enum POOL_TYPE
     NonPagedPool
@@ -4286,6 +4884,27 @@ Public Const IO_REPARSE  = &H0
 Public Const IO_REMOUNT  = &H1
 Public Const IO_REPARSE_GLOBAL  = &H2
 
+Public Enum CREATE_FILE_TYPE
+    CreateFileTypeNone
+    CreateFileTypeNamedPipe
+    CreateFileTypeMailslot
+End Enum
+Public Type NAMED_PIPE_CREATE_PARAMETERS
+    NamedPipeType As PipeModeFlags
+    ReadMode As Long
+    CompletionMode As Long
+    MaximumInstances As Long
+    InboundQuota As Long
+    OutboundQuota As Long
+    DefaultTimeout As LARGE_INTEGER
+    TimeoutSpecified As Byte
+End Type
+Public Type MAILSLOT_CREATE_PARAMETERS
+    MailslotQuota As Long
+    MaximumMessageSize As Long
+    ReadTimeout As LARGE_INTEGER
+    TimeoutSpecified As Byte
+End Type
 
 Public Type IO_DRIVER_CREATE_CONTEXT
     Size As Integer
@@ -5020,6 +5639,12 @@ Public Type POOL_EXTENDED_PARAMETER
     u As LongLong
 End Type
 
+Public Enum LOCK_OPERATION
+    IoReadAccess
+    IoWriteAccess  
+    IoModifyAccess  
+End Enum
+
 public type KAPC_STATE
     ApcListHead(MaximumMode-1) as LIST_ENTRY
     Process As LongPtr 'KEPROCESS
@@ -5093,11 +5718,13 @@ Public Declare PtrSafe Function IoAcquireRemoveLockEx Lib "ntoskrnl.exe" (Remove
 Public Declare PtrSafe Sub IoReleaseRemoveLockEx Lib "ntoskrnl.exe" (RemoveLock As IO_REMOVE_LOCK, ByVal Tag As LongPtr, ByVal RemlockSize As Long)
 Public Declare PtrSafe Sub IoReleaseRemoveLockAndWaitEx Lib "ntoskrnl.exe" (RemoveLock As IO_REMOVE_LOCK, ByVal Tag As LongPtr, ByVal RemlockSize As Long)
 Public Declare PtrSafe Sub IoInitializeRemoveLockEx Lib "ntoskrnl.exe" (RemoveLock As IO_REMOVE_LOCK, ByVal AllocateTag As Long, ByVal MaxLockedMinutes As Long, ByVal HighWaterMark As Long, ByVal RemlockSize As Long)
+Public Declare PtrSafe Function IoAttachDevice Lib "ntoskrnl.exe" (SourceDevice As DEVICE_OBJECT, TargetDevice As DEVICE_OBJECT, AttachedDevice As LongPtr) As NTSTATUS
 Public Declare PtrSafe Function IoAttachDeviceToDeviceStack Lib "ntoskrnl.exe" (SourceDevice As DEVICE_OBJECT, TargetDevice As DEVICE_OBJECT) As LongPtr
 Public Declare PtrSafe Function IoAttachDeviceToDeviceStackSafe Lib "ntoskrnl.exe" (SourceDevice As DEVICE_OBJECT, TargetDevice As DEVICE_OBJECT, AttachedToDeviceObject As LongPtr) As NTSTATUS
 Public Declare PtrSafe Function IoSetDeviceInterfaceState Lib "ntoskrnl.exe" (SymbolicLinkName As UNICODE_STRING, ByVal Enable As Byte) As Long
 Public Declare PtrSafe Sub IoDetachDevice Lib "ntoskrnl.exe" (TargetDevice As DEVICE_OBJECT)
 Public Declare PtrSafe Function IoThreadToProcess Lib "ntoskrnl.exe" (ByVal Thread As LongPtr) As LongPtr
+Public Declare PtrSafe Function IoAllocateMdl Lib "ntoskrnl.exe" (ByVal VirtualAddress As LongPtr, ByVal Length As Long, ByVal SecondaryBuffer As Byte, ByVal ChargeQuota As Byte, Irp As IRP) As LongPtr
 Public Declare PtrSafe Function IoGetRequestorProcess Lib "ntoskrnl.exe" (Irp As IRP) As LongPtr 'PEPROCESS
 Public Declare PtrSafe Function IoGetTopLevelIrp Lib "ntoskrnl.exe" () As LongPtr 'PIRP
 
@@ -5130,8 +5757,7 @@ Public Declare PtrSafe Function RtlUpcaseUnicodeString Lib "ntoskrnl.exe" (Desti
 Public Declare PtrSafe Function RtlEqualUnicodeString Lib "ntoskrnl.exe" (String1 As UNICODE_STRING, String2 As UNICODE_STRING, ByVal CaseInSensitive As Byte) As Byte
 Public Declare PtrSafe Sub RtlFreeUnicodeString Lib "ntoskrnl.exe" (UnicodeString As UNICODE_STRING)
 [UseGetLastError(False)] Public DeclareWide PtrSafe Function RtlDuplicateUnicodeString Lib "ntoskrnl.exe" (ByVal Flags As RtlDupUnicodeStrFlags, StringIn As UNICODE_STRING, StringOut As UNICODE_STRING) As NTSTATUS
-
-
+ 
 Public Enum RtlDupUnicodeStrFlags
 RTL_DUPLICATE_UNICODE_STRING_NULL_TERMINATE = (&H00000001)
 RTL_DUPLICATE_UNICODE_STRING_ALLOCATE_NULL_STRING = (&H00000002)
@@ -5365,6 +5991,9 @@ Public Declare PtrSafe Function MmCopyMemory Lib "ntoskrnl.exe" (TargetAddress A
 Public Declare PtrSafe Function MmIsAddressValid Lib "ntoskrnl.exe" (ByVal VirtualAddress As LongPtr) As Byte
 Public Declare PtrSafe Function MmGetSystemRoutineAddress Lib "ntoskrnl.exe" (SystemRoutineName As UNICODE_STRING) As LongPtr
 Public Declare PtrSafe Function MmMapLockedPagesSpecifyCache Lib "ntoskrnl.exe" (ByVal MemoryDescriptorList As LongPtr, [TypeHint(eKPROCESSOR_MODE)] ByVal AccessMode As KPROCESSOR_MODE, ByVal CacheType As MEMORY_CACHING_TYPE, ByVal RequestedAddress As LongPtr, ByVal BugCheckOnFailure As Long, [TypeHint(MM_PAGE_PRIORITY, MdlMappingFlags)] ByVal Priority As Long) As LongPtr
+Public Declare PtrSafe Sub MmProbeAndLockPages Lib "ntoskrnl.exe" (ByVal MemoryDescriptorList As LongPtr, [TypeHint(KPROCESSOR_MODE)] ByVal AccessMode As Byte, ByVal Operation As LOCK_OPERATION)
+Public Declare PtrSafe Sub MmUnlockPages Lib "ntoskrnl.exe" (ByVal MemoryDescriptorList As LongPtr)
+Public Declare PtrSafe Function MmCopyVirtualMemory Lib "ntoskrnl.exe" (ByVal SourceProcess As LongPtr, SourceAddress As Any, ByVal TargetProcess As LongPtr, ByVal TargetAddress As LongPtr, ByVal BufferSize As LongPtr, [TypeHint(KPROCESSOR_MODE)] ByVal PreviousMode As Byte, ReturnSize As LongPtr) As NTSTATUS
 
 Public Declare PtrSafe Function ZwCreateUserProcess Lib "ntoskrnl.exe" Alias "#2" (ProcessHandle As LongPtr, ThreadHandle As LongPtr, [TypeHint(ProcessAccessRights, StandardAccessTypes)] ByVal ProcessDesiredAccess As Long, [TypeHint(ThreadAccessRights, StandardAccessTypes)] ByVal ThreadDesiredAccess As Long, _
                                                                     ProcessObjectAttributes As OBJECT_ATTRIBUTES, ThreadObjectAttributes As OBJECT_ATTRIBUTES, ByVal ProcessFlags As PROCESS_CREATE_FLAGS, ByVal ThreadFlags As THREAD_CREATE_FLAGS, ProcessParameters As Any, CreateInfo As PS_CREATE_INFO, AttributeList As PS_ATTRIBUTE_LIST) As NTSTATUS
@@ -5389,6 +6018,12 @@ Public Declare PtrSafe Function ZwDeleteFile Lib "ntoskrnl.exe" (ObjectAttribute
 Public Declare PtrSafe Function ZwCreateDirectoryObject Lib "ntoskrnl.exe" (DirectoryHandle As LongPtr, [TypeHint(GenericRights, DirectoryAccessRights)] ByVal DesiredAccess As Long, ObjectAttributes As OBJECT_ATTRIBUTES) As NTSTATUS
 Public Declare PtrSafe Function ZwOpenDirectoryObject Lib "ntoskrnl.exe" (DirectoryHandle As LongPtr, [TypeHint(GenericRights, DirectoryAccessRights)] ByVal DesiredAccess As Long, ObjectAttributes As OBJECT_ATTRIBUTES) As NTSTATUS
 Public Declare PtrSafe Function ZwQueryDirectoryObject Lib "ntoskrnl.exe" (ByVal DirectoryHandle As LongPtr, Buffer As Any, ByVal Length As Long, ByVal ReturnSingleEntry As Byte, ByVal RestartScan As Byte, Context As Long, Optional ReturnLength As Long) As NTSTATUS
+Public Declare PtrSafe Function ZwAllocateVirtualMemory Lib "ntoskrnl.exe" (ByVal ProcessHandle As LongPtr, BaseAddress As LongPtr, ByVal ZeroBits As LongPtr, RegionSize As LongPtr, ByVal AllocationType As MemAllocType, ByVal Protect As MemProtectFlags) As NTSTATUS
+Public Declare PtrSafe Function ZwFreeVirtualMemory Lib "ntoskrnl.exe" (ByVal ProcessHandle As LongPtr, BaseAddress As LongPtr, RegionSize As LongPtr, ByVal FreeType As MemAllocType) As NTSTATUS
+Public Declare PtrSafe Function ZwWriteVirtualMemory Lib "ntoskrnl.exe" (ByVal ProcessHandle As LongPtr, ByVal BaseAddress As LongPtr, Buffer As Any, ByVal BufferSize As LongPtr, NumberOfBytesWritten As LongPtr) As NTSTATUS
+Public Declare PtrSafe Function ZwReadVirtualMemory Lib "ntoskrnl.exe" (ByVal ProcessHandle As LongPtr, ByVal BaseAddress As LongPtr, Buffer As Any, ByVal BufferSize As LongPtr, NumberOfBytesRead As LongPtr) As NTSTATUS
+Public Declare PtrSafe Function ZwLockVirtualMemory Lib "ntoskrnl.exe" (ByVal ProcessHandle As LongPtr, BaseAddress As LongPtr, RegionSize As LongPtr, ByVal MapType As LockVMMapTypes) As NTSTATUS
+Public Declare PtrSafe Function ZwUnlockVirtualMemory Lib "ntoskrnl.exe" (ByVal ProcessHandle As LongPtr, BaseAddress As LongPtr, RegionSize As LongPtr, ByVal MapType As LockVMMapTypes) As NTSTATUS
 
 
 Public Function ZwCurrentProcess() As LongPtr: Return (-1): End Function
